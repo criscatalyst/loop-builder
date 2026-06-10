@@ -1,0 +1,14 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Loop run artifacts (people's own loops live in their projects, not here)
+loop.log
+*.local
+
+# Secrets — never commit
+.env
+.env.*
