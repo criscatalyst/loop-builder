@@ -77,12 +77,25 @@ Copy the templates from this skill's `templates/` folder and fill the `{{...}}` 
 
 | Task shape | Engine | Why |
 |---|---|---|
-| Anything, any single machine, unattended | **`loop.sh`** (bash `while` loop feeding `PROMPT_build.md` to `claude -p`) | Zero dependencies beyond the Claude CLI. The canonical Ralph loop. **Default.** |
+| Anything, any single machine, unattended | **`loop.sh`** (bash `while` loop feeding `PROMPT_build.md` to `claude -p`) | Zero dependencies beyond the Claude CLI. The canonical Ralph loop, and it waits out usage limits instead of dying on them. **Default.** |
 | Long overnight closed loop with a completion phrase | **ralph-wiggum plugin** (`/ralph-loop ... --max-iterations N --completion-promise DONE`) | Stop-hook re-feeds the prompt; built-in safeguards. Install: `/plugin install ralph-wiggum@claude-plugins-official` |
 | Interactive, in this session | Run the loop steps directly via **subagents** (Task tool): maker subagent + separate verifier subagent | You watch it live; good for the first run while you build trust |
 | Recurring heartbeat (triage, digests) | OS scheduler: **cron**/**launchd** (macOS), **Task Scheduler** (Windows), or a `tmux` session running `loop.sh` | No second machine needed — the OS scheduler runs `loop.sh` on a timer |
 
 Default = **`loop.sh`** (portable, single-machine). Record the choice in `AGENTS.md`.
+
+⚠️ **If the run is unattended, use `loop.sh` — not an in-session engine.** Anything driven from inside a Claude session dies with that session when the plan's usage limit is reached, and stays dead until a human restarts it. That is how whole overnight windows get wasted. `loop.sh` catches the limit error, parses the reset time, sleeps, and resumes the same task **without spending an iteration**; unreadable or implausible reset times fall back to a short blind retry.
+
+Copy `templates/loop.sh` into the loop folder and `chmod +x` it. Optional knobs — set `LOOP_NOTIFY_CMD` to get told when it pauses and resumes:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `LOOP_NOTIFY_CMD` | — | called as `"$LOOP_NOTIFY_CMD" "<message>"` on pause / resume / done / give-up |
+| `LOOP_MAX_WAIT_H` | `24` | total waiting budget before the loop stops and notifies |
+| `LOOP_BLIND_WAIT_M` | `30` | wait used when the reset time can't be read |
+| `LOOP_SANE_WAIT_H` | `6` | any longer parsed wait is treated as a misparse |
+
+Timestamped history lands in `loops/<slug>/loop.log`.
 
 ### 2c. Run PLANNING mode
 Follow `PROMPT_plan.md`: read VISION + specs + existing code → gap analysis (do NOT implement; do NOT assume something is missing — search the code first) → write `IMPLEMENTATION_PLAN.md` (prioritized tasks, one line each).

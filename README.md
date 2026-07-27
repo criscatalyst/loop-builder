@@ -110,7 +110,7 @@ cd loops/healthz-endpoint
 
 | Task shape | Engine |
 |---|---|
-| **Anything, unattended, single machine** (default) | `loop.sh` — a bash `while` loop feeding `PROMPT_build.md` to `claude -p` until the plan is `DONE`. Zero extra deps. |
+| **Anything, unattended, single machine** (default) | `loop.sh` — a bash `while` loop feeding `PROMPT_build.md` to `claude -p` until the plan is `DONE`. Zero extra deps, and it [waits out usage limits](#surviving-usage-limits) instead of dying on them. |
 | **Long overnight closed loop** | The official **ralph-wiggum** plugin: `/ralph-loop "<task>… output DONE when finished" --max-iterations N --completion-promise DONE`. Install with `/plugin install ralph-wiggum@claude-plugins-official`. |
 | **Interactive, watch it live** | The skill runs the loop steps directly via subagents (a maker + a separate verifier) so you can watch the first runs while you build trust. |
 | **Recurring heartbeat** (triage, digests, nightly builds) | Your OS scheduler runs `loop.sh` on a timer: `cron`/`launchd` on macOS/Linux, **Task Scheduler** on Windows, or a `tmux` session. No second machine needed. |
@@ -120,6 +120,38 @@ cd loops/healthz-endpoint
 # every night at 02:00, run the build loop and log it
 0 2 * * *  cd ~/myproject/loops/nightly-cleanup && ./loop.sh build 10 >> loop.log 2>&1
 ```
+
+---
+
+## Surviving usage limits
+
+The failure mode that ruins unattended runs: you start a loop before bed, it burns through your plan's quota at 1am, and the whole thing sits dead until you wake up. Hours of window wasted.
+
+`loop.sh` handles it. When the CLI reports an exhausted limit, the loop reads the reset time out of the error message, sleeps until then, and **retries the same task without consuming an iteration**. Your iteration budget pays for work, not for waiting.
+
+If the reset time can't be parsed — or parses to something implausible, more than `LOOP_SANE_WAIT_H` away — it falls back to a short blind wait and tries again. Being wrong that way costs one extra retry; trusting a misread clock token would cost you the night.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `LOOP_NOTIFY_CMD` | — | Command invoked as `"$LOOP_NOTIFY_CMD" "<message>"` on pause, resume, completion, and give-up. Wire it to Telegram, Slack, ntfy, or `terminal-notifier`. Failures are ignored by design: a broken notifier must never kill a loop. |
+| `LOOP_MAX_WAIT_H` | `24` | Total hours the loop may spend waiting across the whole run. Past it, the loop stops and notifies instead of sleeping forever. |
+| `LOOP_BLIND_WAIT_M` | `30` | Wait applied when the reset time is unreadable. |
+| `LOOP_SANE_WAIT_H` | `6` | Any parsed wait longer than this is treated as a misparse. |
+
+```bash
+export LOOP_NOTIFY_CMD=~/bin/notify.sh     # optional
+cd loops/my-task && ./loop.sh build 20
+```
+
+A two-line notifier is enough to get pings on your phone:
+
+```bash
+#!/usr/bin/env bash
+# ~/bin/notify.sh — receives the message as $1
+curl -s -d "$1" ntfy.sh/my-loop-topic >/dev/null || true
+```
+
+Every event is timestamped into `loops/<slug>/loop.log`, so when you come back you can see exactly when the loop stalled and when it picked up again.
 
 ---
 
