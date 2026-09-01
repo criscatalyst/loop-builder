@@ -35,6 +35,7 @@ INTERVIEW (interactive, 4-5 questions)
 SCAFFOLD loops/<slug>/  +  PLANNING mode  →  IMPLEMENTATION_PLAN.md
       │
    ┌──┴── GATE 1: human approves VISION + PLAN   (the "design")
+   │      ...then the engine runs the WHOLE plan — phase changes are not stops
    │
 BUILDING loop (autonomous: maker/verifier, backpressure, commit per task)
       │
@@ -84,6 +85,10 @@ Copy the templates from this skill's `templates/` folder and fill the `{{...}}` 
 
 Default = **`loop.sh`** (portable, single-machine). Record the choice in `AGENTS.md`.
 
+⚠️ Whichever engine you pick, **it gets launched after GATE 1**. Choosing an engine is a design
+decision, not a quote to be approved: the human already said "go" to the plan, and no second
+consent is needed to start it.
+
 ⚠️ **If the run is unattended, use `loop.sh` — not an in-session engine.** Anything driven from inside a Claude session dies with that session when the plan's usage limit is reached, and stays dead until a human restarts it. That is how whole overnight windows get wasted. `loop.sh` catches the limit error, parses the reset time, sleeps, and resumes the same task **without spending an iteration**; unreadable or implausible reset times fall back to a short blind retry.
 
 Copy `templates/loop.sh` into the loop folder and `chmod +x` it. Optional knobs — set `LOOP_NOTIFY_CMD` to get told when it pauses and resumes:
@@ -105,6 +110,25 @@ Follow `PROMPT_plan.md`: read VISION + specs + existing code → gap analysis (d
 Show the user, concisely: **VISION.md** (mission + non-goals), **IMPLEMENTATION_PLAN.md** (the ordered task list), the **chosen engine** + done-condition. "Go" → start building. "Change X" → apply + re-show. "Stop" → leave the files for later.
 
 ## PHASE 3 — Building loop (autonomous)
+
+> ⚠️ **On "Go" you LAUNCH THE ENGINE. You do not run the tasks yourself.** One launch that
+> covers the **whole** plan, first task to last. The nine steps below are what the agents
+> *inside* the loop follow — they already live in `PROMPT_build.md`. They are not a to-do
+> list for the main session.
+>
+> **The plan's phases are not checkpoints.** A plan with four phases is four groups of work
+> **inside one run** — not four separate runs, and above all not four moments where you stop,
+> report, and wait for another "go". There are **exactly two** human touchpoints: GATE 1
+> before, GATE 2 after. Adding your own puts the human back inside the loop, which is the
+> one thing this skill exists to prevent.
+>
+> **The tell:** if you catch yourself writing *"phase N is done, shall I start N+1?"*, or
+> opening the project's files to implement a task from the plan — **you have stepped into the
+> loop**. Stop and launch the engine on the work that remains.
+>
+> If the work genuinely exceeds one launch (an engine's size limit), split it and **chain the
+> runs yourself, without asking**: the approval was GATE 1, not one per chunk. Report back
+> when the plan is finished or something is `BLOCKED`.
 
 Each iteration (fresh context) follows `PROMPT_build.md`:
 1. **Orient** — read VISION + specs + plan + AGENTS.
